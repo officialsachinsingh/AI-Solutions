@@ -1,0 +1,385 @@
+{% extends "admin/index.html" %}
+{% load static %}
+
+{% block extrahead %}
+{{ block.super }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── KPI cards ─────────────────────────────────────────────────────── -->
+<div class="osaid-kpi-row">
+  <div class="osaid-kpi">
+    <div class="osaid-kpi-icon"><i class="fas fa-envelope"></i></div>
+    <div class="osaid-kpi-body">
+      <div class="osaid-kpi-value">{{ total_inquiries|default:"0" }}</div>
+      <div class="osaid-kpi-label">Total Inquiries</div>
+    </div>
+  </div>
+  <div class="osaid-kpi">
+    <div class="osaid-kpi-icon"><i class="fas fa-calendar-week"></i></div>
+    <div class="osaid-kpi-body">
+      <div class="osaid-kpi-value">{{ week_inquiries|default:"0" }}</div>
+      <div class="osaid-kpi-label">This Week</div>
+    </div>
+  </div>
+  <div class="osaid-kpi">
+    <div class="osaid-kpi-icon"><i class="fas fa-calendar-alt"></i></div>
+    <div class="osaid-kpi-body">
+      <div class="osaid-kpi-value">{{ month_inquiries|default:"0" }}</div>
+      <div class="osaid-kpi-label">This Month</div>
+    </div>
+  </div>
+  <div class="osaid-kpi">
+    <div class="osaid-kpi-icon"><i class="fas fa-globe"></i></div>
+    <div class="osaid-kpi-body">
+      <div class="osaid-kpi-value">{{ country_count|default:"0" }}</div>
+      <div class="osaid-kpi-label">Countries</div>
+    </div>
+  </div>
+  <div class="osaid-kpi">
+    <div class="osaid-kpi-icon"><i class="fas fa-cogs"></i></div>
+    <div class="osaid-kpi-body">
+      <div class="osaid-kpi-value">{{ service_count|default:"0" }}</div>
+      <div class="osaid-kpi-label">Services</div>
+    </div>
+  </div>
+  <div class="osaid-kpi">
+    <div class="osaid-kpi-icon"><i class="fas fa-briefcase"></i></div>
+    <div class="osaid-kpi-body">
+      <div class="osaid-kpi-value">{{ portfolio_count|default:"0" }}</div>
+      <div class="osaid-kpi-label">Portfolio Projects</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Row 1: Bar chart + Pie (country) ──────────────────────────────── -->
+<div class="osaid-chart-row">
+
+  <div class="osaid-chart-card osaid-chart-wide">
+    <div class="osaid-chart-head">
+      <div>
+        <div class="osaid-chart-title"><i class="fas fa-chart-bar"></i> Daily Inquiries — Last 14 Days</div>
+        <div class="osaid-chart-sub">Inquiry volume per day</div>
+      </div>
+    </div>
+    <div class="osaid-chart-wrap">
+      <canvas id="barDailyChart"></canvas>
+    </div>
+  </div>
+
+  <div class="osaid-chart-card osaid-chart-narrow">
+    <div class="osaid-chart-head">
+      <div>
+        <div class="osaid-chart-title"><i class="fas fa-globe"></i> By Country</div>
+        <div class="osaid-chart-sub">Geographic distribution</div>
+      </div>
+    </div>
+    <div class="osaid-chart-wrap osaid-pie-wrap">
+      <canvas id="pieCountryChart"></canvas>
+    </div>
+    <div class="osaid-legend" id="countryLegend"></div>
+  </div>
+
+</div>
+
+<!-- ── Row 2: Line chart (30 days) + Pie (job title) ─────────────────── -->
+<div class="osaid-chart-row">
+
+  <div class="osaid-chart-card osaid-chart-wide">
+    <div class="osaid-chart-head">
+      <div>
+        <div class="osaid-chart-title"><i class="fas fa-chart-line"></i> Monthly Trend — Last 30 Days</div>
+        <div class="osaid-chart-sub">Cumulative and daily inquiry flow</div>
+      </div>
+    </div>
+    <div class="osaid-chart-wrap">
+      <canvas id="lineMonthChart"></canvas>
+    </div>
+  </div>
+
+  <div class="osaid-chart-card osaid-chart-narrow">
+    <div class="osaid-chart-head">
+      <div>
+        <div class="osaid-chart-title"><i class="fas fa-user-tie"></i> By Job Title</div>
+        <div class="osaid-chart-sub">Who is reaching out</div>
+      </div>
+    </div>
+    <div class="osaid-chart-wrap osaid-pie-wrap">
+      <canvas id="pieTitleChart"></canvas>
+    </div>
+    <div class="osaid-legend" id="titleLegend"></div>
+  </div>
+
+</div>
+
+<!-- ── Row 3: Horizontal bar (companies) + recent inquiries ──────────── -->
+<div class="osaid-chart-row">
+
+  <div class="osaid-chart-card osaid-chart-wide">
+    <div class="osaid-chart-head">
+      <div>
+        <div class="osaid-chart-title"><i class="fas fa-building"></i> Top Companies by Inquiries</div>
+        <div class="osaid-chart-sub">Most active organisations</div>
+      </div>
+    </div>
+    <div class="osaid-chart-wrap">
+      <canvas id="barCompanyChart"></canvas>
+    </div>
+  </div>
+
+  <div class="osaid-chart-card osaid-chart-narrow">
+    <div class="osaid-chart-head">
+      <div>
+        <div class="osaid-chart-title"><i class="fas fa-clock"></i> Recent Inquiries</div>
+        <div class="osaid-chart-sub">Latest 6 submissions</div>
+      </div>
+    </div>
+    <div class="osaid-recent-list">
+      {% for inq in recent_inquiries %}
+      <a href="{% url 'admin:api_customerinquiry_change' inq.id %}" class="osaid-recent-item">
+        <div class="osaid-recent-avatar">{{ inq.full_name|first|upper }}</div>
+        <div class="osaid-recent-info">
+          <div class="osaid-recent-name">{{ inq.full_name }}</div>
+          <div class="osaid-recent-meta">{{ inq.company_name|default:"—" }} · {{ inq.created_at|date:"M d, H:i" }}</div>
+        </div>
+      </a>
+      {% empty %}
+      <div class="osaid-recent-empty">No inquiries yet.</div>
+      {% endfor %}
+      <a href="{% url 'admin:api_customerinquiry_changelist' %}" class="osaid-view-all">View all inquiries →</a>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Standard Django app list below ────────────────────────────────── -->
+<div class="osaid-section-label">Content Management</div>
+{{ block.super }}
+
+<!-- ── Chart.js scripts ───────────────────────────────────────────────── -->
+<script>
+(function () {
+  const GOLD        = '#D4A853';
+  const GOLD_LIGHT  = '#E8C87A';
+  const GOLD_DARK   = '#A8822E';
+  const GOLD_MID    = '#C09640';
+  const BG_GRID     = 'rgba(212,168,83,0.08)';
+  const TEXT_COLOR  = '#A89880';
+
+  const PALETTE = [
+    '#D4A853','#E8C87A','#A8822E','#C09640','#8B6914','#F0D080',
+    '#60a5fa','#34d399','#f472b6','#a78bfa','#38bdf8','#fb923c'
+  ];
+
+  Chart.defaults.color = TEXT_COLOR;
+  Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+  Chart.defaults.font.size = 11;
+
+  /* shared axis style */
+  const axis = (label) => ({
+    grid: { color: BG_GRID, borderColor: 'transparent' },
+    ticks: { color: TEXT_COLOR },
+    title: label ? { display: true, text: label, color: TEXT_COLOR } : undefined,
+  });
+
+  /* ── 1. Daily bar chart ── */
+  const dailyLabels = {{ daily_labels|safe|default:"[]" }};
+  const dailyData   = {{ daily_data|safe|default:"[]" }};
+
+  new Chart(document.getElementById('barDailyChart'), {
+    type: 'bar',
+    data: {
+      labels: dailyLabels,
+      datasets: [{
+        label: 'Inquiries',
+        data: dailyData,
+        backgroundColor: dailyData.map((_, i) =>
+          i === dailyData.length - 1 ? GOLD_LIGHT : GOLD + 'CC'
+        ),
+        borderColor: GOLD,
+        borderWidth: 1,
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111',
+          borderColor: GOLD + '40',
+          borderWidth: 1,
+          titleColor: GOLD,
+          bodyColor: TEXT_COLOR,
+        }
+      },
+      scales: { x: axis(), y: { ...axis(), beginAtZero: true, ticks: { color: TEXT_COLOR, stepSize: 1 } } }
+    }
+  });
+
+  /* ── 2. Monthly line chart ── */
+  const monthLabels = {{ month_labels|safe|default:"[]" }};
+  const monthData   = {{ month_data|safe|default:"[]" }};
+
+  new Chart(document.getElementById('lineMonthChart'), {
+    type: 'line',
+    data: {
+      labels: monthLabels,
+      datasets: [{
+        label: 'Inquiries',
+        data: monthData,
+        borderColor: GOLD,
+        backgroundColor: GOLD + '18',
+        borderWidth: 2,
+        pointBackgroundColor: GOLD,
+        pointRadius: 3,
+        fill: true,
+        tension: 0.4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111',
+          borderColor: GOLD + '40',
+          borderWidth: 1,
+          titleColor: GOLD,
+          bodyColor: TEXT_COLOR,
+        }
+      },
+      scales: { x: axis(), y: { ...axis(), beginAtZero: true } }
+    }
+  });
+
+  /* ── 3. Country donut ── */
+  const countryLabels = {{ country_labels|safe|default:"[]" }};
+  const countryData   = {{ country_data|safe|default:"[]" }};
+
+  new Chart(document.getElementById('pieCountryChart'), {
+    type: 'doughnut',
+    data: {
+      labels: countryLabels,
+      datasets: [{
+        data: countryData,
+        backgroundColor: PALETTE.slice(0, countryLabels.length),
+        borderColor: '#111',
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '60%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111',
+          borderColor: GOLD + '40',
+          borderWidth: 1,
+          titleColor: GOLD,
+          bodyColor: TEXT_COLOR,
+        }
+      }
+    }
+  });
+
+  /* country legend */
+  const cLeg = document.getElementById('countryLegend');
+  countryLabels.forEach((l, i) => {
+    const total = countryData.reduce((a, b) => a + b, 0) || 1;
+    const pct = Math.round(countryData[i] / total * 100);
+    cLeg.innerHTML += `<div class="osaid-leg-item">
+      <span class="osaid-leg-dot" style="background:${PALETTE[i]}"></span>
+      <span class="osaid-leg-name">${l}</span>
+      <span class="osaid-leg-val">${pct}%</span>
+    </div>`;
+  });
+
+  /* ── 4. Job title donut ── */
+  const titleLabels = {{ title_labels|safe|default:"[]" }};
+  const titleData   = {{ title_data|safe|default:"[]" }};
+
+  new Chart(document.getElementById('pieTitleChart'), {
+    type: 'doughnut',
+    data: {
+      labels: titleLabels,
+      datasets: [{
+        data: titleData,
+        backgroundColor: ['#60a5fa','#34d399','#f472b6','#a78bfa','#38bdf8','#fb923c'],
+        borderColor: '#111',
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '60%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111',
+          borderColor: '#60a5fa40',
+          borderWidth: 1,
+          titleColor: '#60a5fa',
+          bodyColor: TEXT_COLOR,
+        }
+      }
+    }
+  });
+
+  const BLUE_PAL = ['#60a5fa','#34d399','#f472b6','#a78bfa','#38bdf8','#fb923c'];
+  const tLeg = document.getElementById('titleLegend');
+  titleLabels.forEach((l, i) => {
+    const total = titleData.reduce((a, b) => a + b, 0) || 1;
+    const pct = Math.round(titleData[i] / total * 100);
+    tLeg.innerHTML += `<div class="osaid-leg-item">
+      <span class="osaid-leg-dot" style="background:${BLUE_PAL[i]}"></span>
+      <span class="osaid-leg-name">${l}</span>
+      <span class="osaid-leg-val">${pct}%</span>
+    </div>`;
+  });
+
+  /* ── 5. Company horizontal bar ── */
+  const companyLabels = {{ company_labels|safe|default:"[]" }};
+  const companyData   = {{ company_data|safe|default:"[]" }};
+
+  new Chart(document.getElementById('barCompanyChart'), {
+    type: 'bar',
+    data: {
+      labels: companyLabels,
+      datasets: [{
+        label: 'Inquiries',
+        data: companyData,
+        backgroundColor: PALETTE.slice(0, companyLabels.length).map(c => c + 'CC'),
+        borderColor: PALETTE.slice(0, companyLabels.length),
+        borderWidth: 1,
+        borderRadius: 6,
+      }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#111',
+          borderColor: GOLD + '40',
+          borderWidth: 1,
+          titleColor: GOLD,
+          bodyColor: TEXT_COLOR,
+        }
+      },
+      scales: {
+        x: { ...axis(), beginAtZero: true, ticks: { stepSize: 1 } },
+        y: axis()
+      }
+    }
+  });
+
+})();
+</script>
+
+{% endblock %}

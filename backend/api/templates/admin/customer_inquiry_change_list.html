@@ -1,0 +1,76 @@
+{% extends "admin/change_list.html" %}
+{% load static %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="admin-chart-panel">
+    <div class="chart-card">
+        <div class="chart-card-header">
+            <h2>Customer Inquiry Analytics</h2>
+            <p>Last 8 days of inquiry volume and recent activity.</p>
+        </div>
+        <div class="chart-grid">
+            <div class="chart-area">
+                <canvas id="inquiryChart" width="600" height="300"></canvas>
+            </div>
+            <div class="summary-panel">
+                <div class="summary-block">
+                    <span>Total inquiries</span>
+                    <strong>{{ total_inquiries }}</strong>
+                </div>
+                <div class="summary-block">
+                    <span>Recent inquiries</span>
+                    <ul>
+                        {% for inquiry in recent_inquiries %}
+                            <li>{{ inquiry.full_name }} • {{ inquiry.created_at|date:"M d, H:i" }}</li>
+                        {% empty %}
+                            <li>No recent inquiries yet.</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{{ block.super }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const labels = {{ chart_labels|safe }};
+    const dataset = {{ chart_data|safe }};
+    const ctx = document.getElementById('inquiryChart');
+    if (ctx) {
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels,
+                datasets: [{
+                    label: 'Inquiries',
+                    data: dataset,
+                    backgroundColor: 'rgba(56, 189, 248, 0.2)',
+                    borderColor: 'rgba(56, 189, 248, 1)',
+                    borderWidth: 2,
+                    pointBackgroundColor: 'rgba(14, 165, 233, 1)',
+                    fill: true,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { mode: 'index', intersect: false }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { beginAtZero: true, grid: { color: 'rgba(203, 213, 225, 0.4)' } }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}
